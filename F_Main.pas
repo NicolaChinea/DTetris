@@ -265,9 +265,8 @@ begin
         intBonus := intBonus + (5 * (y - 1));
         sleep(5);
         subAggiornaGriglia;
-      //subAggiornaScritteStato;
       end;
-      subAggiornaScritteStato('BONOS', (intBonus.ToString));
+      subAggiornaScritteStato('BONUS', (intBonus.ToString));
       Sleep(15);
 //                'se e' stata completata una terzina di rounds, visualizza l'animazione omino
       IF (cbytRound >= 3) AND ((cbytRound MOD 3) = 0) THEN
