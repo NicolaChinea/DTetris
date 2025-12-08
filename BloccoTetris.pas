@@ -1,7 +1,8 @@
 unit BloccoTetris;
 
 interface
-uses System.Classes, System.SysUtils, MMSystem, U_Constant, Winapi.Windows;
+uses System.Classes, System.SysUtils, MMSystem, U_Constant, U_Grid, Winapi.Windows;
+
 type
   TSuono = class
     Private
@@ -15,6 +16,7 @@ type
       Procedure PlayFile(sFile:String);
       Property Sound: TStringList read fSound write fSound;
   end;
+
 type
   TBloccoTetris = class
   private
@@ -34,91 +36,153 @@ type
     fCloneQ4: TPoint;
     fClonePR: TPoint;
 
-    fBufferColore: Integer;
-    fBufferTipo: Integer;
-    fBufferQ1: TPoint;
-    fBufferQ2: TPoint;
-    fBufferQ3: TPoint;
-    fBufferQ4: TPoint;
-    fBufferPR: TPoint;
-
     function GetQ1: TPoint;
     procedure SetQ1(const Value: TPoint);
 
-
-    { Private declarations }
   public
-    { Public declarations }
     Constructor create(bytTipo, bytColore, shrQ1_X, shrQ1_Y, shrQ2_X,
                        shrQ2_Y, shrQ3_X, shrQ3_Y, shrQ4_X, shrQ4_Y, shrPR_X, shrPR_Y: Integer);Overload;
     Constructor create();Overload;
     Procedure Clear;
     Procedure Clone;
-    Procedure SetBuffer;
     Procedure Reset;
-    Function Check(nVarPar: aGrid): Boolean;
+    Function Check(Griglia: TGriglia): Boolean;
     Procedure Move(nDirection: Integer);
     Procedure Turn(nDirection: Integer);
+    Procedure ApplicaAGriglia(Griglia: TGriglia);
+    Procedure RimuoviDaGriglia(Griglia: TGriglia);
+    
     PROPERTY Tipo: Integer Read fTipo write fTipo;
-    PROPERTY Colore: Integer Read fColore write fColore; //colore
+    PROPERTY Colore: Integer Read fColore write fColore;
     PROPERTY Q1: TPoint Read GetQ1 write SetQ1;
     PROPERTY Q2: TPoint Read fQ2 write fQ2;
     PROPERTY Q3: TPoint Read fQ3 write fQ3;
     PROPERTY Q4: TPoint Read fQ4 write fQ4;
     PROPERTY PR: TPoint Read fPR write fPR;
-
   end;
 
 implementation
 
 { TBloccoTetris }
 
-//uses U_Constant;
-
-function TBloccoTetris.Check(nVarPar: aGrid): Boolean;
+function TBloccoTetris.Check(Griglia: TGriglia): Boolean;
 begin
   Result := True;
 
+  // Controllo limiti griglia
   IF ((fQ1.Y > (BYT_RIGHE - 1)) OR (fQ1.Y < 0) OR (fQ1.X > (BYT_COLONNE - 1)) OR (fQ1.X < 0)) or
      ((fQ2.Y > (BYT_RIGHE - 1)) OR (fQ2.Y < 0) OR (fQ2.X > (BYT_COLONNE - 1)) OR (fQ2.X < 0)) or
      ((fQ3.Y > (BYT_RIGHE - 1)) OR (fQ3.Y < 0) OR (fQ3.X > (BYT_COLONNE - 1)) OR (fQ3.X < 0)) or
      ((fQ4.Y > (BYT_RIGHE - 1)) OR (fQ4.Y < 0) OR (fQ4.X > (BYT_COLONNE - 1)) OR (fQ4.X < 0)) then
-    Result := False
+  begin
+    Result := False;
+    Exit;
+  end;
 
-  else if (((fQ1.X = fCloneQ1.X) AND (fQ1.Y = fCloneQ1.Y)) OR
-          ((fQ1.X = fCloneQ2.X) AND (fQ1.Y = fCloneQ2.Y)) OR
-          ((fQ1.X = fCloneQ3.X) AND (fQ1.Y = fCloneQ3.Y)) OR
-          ((fQ1.X = fCloneQ4.X) AND (fQ1.Y = fCloneQ4.Y))) or
+  // Controllo se le posizioni sono occupate (escludendo la posizione precedente del blocco stesso)
+  if (not ((fQ1.X = fCloneQ1.X) AND (fQ1.Y = fCloneQ1.Y)) AND
+      not ((fQ1.X = fCloneQ2.X) AND (fQ1.Y = fCloneQ2.Y)) AND
+      not ((fQ1.X = fCloneQ3.X) AND (fQ1.Y = fCloneQ3.Y)) AND
+      not ((fQ1.X = fCloneQ4.X) AND (fQ1.Y = fCloneQ4.Y))) then
+  begin
+    if not Griglia.GetCella(fQ1.X, fQ1.Y).IsVuota then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
 
-          (((fQ2.X = fCloneQ1.X) AND (fQ2.Y = fCloneQ1.Y)) OR
-          ((fQ2.X = fCloneQ2.X) AND (fQ2.Y = fCloneQ2.Y)) OR
-          ((fQ2.X = fCloneQ3.X) AND (fQ2.Y = fCloneQ3.Y)) OR
-          ((fQ2.X = fCloneQ4.X) AND (fQ2.Y = fCloneQ4.Y))) or
+  if (not ((fQ2.X = fCloneQ1.X) AND (fQ2.Y = fCloneQ1.Y)) AND
+      not ((fQ2.X = fCloneQ2.X) AND (fQ2.Y = fCloneQ2.Y)) AND
+      not ((fQ2.X = fCloneQ3.X) AND (fQ2.Y = fCloneQ3.Y)) AND
+      not ((fQ2.X = fCloneQ4.X) AND (fQ2.Y = fCloneQ4.Y))) then
+  begin
+    if not Griglia.GetCella(fQ2.X, fQ2.Y).IsVuota then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
 
-          (((fQ3.X = fCloneQ1.X) AND (fQ3.Y = fCloneQ1.Y)) OR
-          ((fQ3.X = fCloneQ2.X) AND (fQ3.Y = fCloneQ2.Y)) OR
-          ((fQ3.X = fCloneQ3.X) AND (fQ3.Y = fCloneQ3.Y)) OR
-          ((fQ3.X = fCloneQ4.X) AND (fQ3.Y = fCloneQ4.Y))) or
+  if (not ((fQ3.X = fCloneQ1.X) AND (fQ3.Y = fCloneQ1.Y)) AND
+      not ((fQ3.X = fCloneQ2.X) AND (fQ3.Y = fCloneQ2.Y)) AND
+      not ((fQ3.X = fCloneQ3.X) AND (fQ3.Y = fCloneQ3.Y)) AND
+      not ((fQ3.X = fCloneQ4.X) AND (fQ3.Y = fCloneQ4.Y))) then
+  begin
+    if not Griglia.GetCella(fQ3.X, fQ3.Y).IsVuota then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
 
-          (((fQ4.X = fCloneQ1.X) AND (fQ4.Y = fCloneQ1.Y)) OR
-          ((fQ4.X = fCloneQ2.X) AND (fQ4.Y = fCloneQ2.Y)) OR
-          ((fQ4.X = fCloneQ3.X) AND (fQ4.Y = fCloneQ3.Y)) OR
-          ((fQ4.X = fCloneQ4.X) AND (fQ4.Y = fCloneQ4.Y)))  THEN
-    Result := True
+  if (not ((fQ4.X = fCloneQ1.X) AND (fQ4.Y = fCloneQ1.Y)) AND
+      not ((fQ4.X = fCloneQ2.X) AND (fQ4.Y = fCloneQ2.Y)) AND
+      not ((fQ4.X = fCloneQ3.X) AND (fQ4.Y = fCloneQ3.Y)) AND
+      not ((fQ4.X = fCloneQ4.X) AND (fQ4.Y = fCloneQ4.Y))) then
+  begin
+    if not Griglia.GetCella(fQ4.X, fQ4.Y).IsVuota then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+//  Result := True;
+//
+//  IF ((fQ1.Y > (BYT_RIGHE - 1)) OR (fQ1.Y < 0) OR (fQ1.X > (BYT_COLONNE - 1)) OR (fQ1.X < 0)) or
+//     ((fQ2.Y > (BYT_RIGHE - 1)) OR (fQ2.Y < 0) OR (fQ2.X > (BYT_COLONNE - 1)) OR (fQ2.X < 0)) or
+//     ((fQ3.Y > (BYT_RIGHE - 1)) OR (fQ3.Y < 0) OR (fQ3.X > (BYT_COLONNE - 1)) OR (fQ3.X < 0)) or
+//     ((fQ4.Y > (BYT_RIGHE - 1)) OR (fQ4.Y < 0) OR (fQ4.X > (BYT_COLONNE - 1)) OR (fQ4.X < 0)) then
+//    Result := False
+//
+//  else if (((fQ1.X = fCloneQ1.X) AND (fQ1.Y = fCloneQ1.Y)) OR
+//          ((fQ1.X = fCloneQ2.X) AND (fQ1.Y = fCloneQ2.Y)) OR
+//          ((fQ1.X = fCloneQ3.X) AND (fQ1.Y = fCloneQ3.Y)) OR
+//          ((fQ1.X = fCloneQ4.X) AND (fQ1.Y = fCloneQ4.Y))) or
+//
+//          (((fQ2.X = fCloneQ1.X) AND (fQ2.Y = fCloneQ1.Y)) OR
+//          ((fQ2.X = fCloneQ2.X) AND (fQ2.Y = fCloneQ2.Y)) OR
+//          ((fQ2.X = fCloneQ3.X) AND (fQ2.Y = fCloneQ3.Y)) OR
+//          ((fQ2.X = fCloneQ4.X) AND (fQ2.Y = fCloneQ4.Y))) or
+//
+//          (((fQ3.X = fCloneQ1.X) AND (fQ3.Y = fCloneQ1.Y)) OR
+//          ((fQ3.X = fCloneQ2.X) AND (fQ3.Y = fCloneQ2.Y)) OR
+//          ((fQ3.X = fCloneQ3.X) AND (fQ3.Y = fCloneQ3.Y)) OR
+//          ((fQ3.X = fCloneQ4.X) AND (fQ3.Y = fCloneQ4.Y))) or
+//
+//          (((fQ4.X = fCloneQ1.X) AND (fQ4.Y = fCloneQ1.Y)) OR
+//          ((fQ4.X = fCloneQ2.X) AND (fQ4.Y = fCloneQ2.Y)) OR
+//          ((fQ4.X = fCloneQ3.X) AND (fQ4.Y = fCloneQ3.Y)) OR
+//          ((fQ4.X = fCloneQ4.X) AND (fQ4.Y = fCloneQ4.Y)))  THEN
+//    Result := True
+//
+//  else if (not Griglia.GetCella(fQ1.X, fQ1.Y).IsVuota) or
+//          (not Griglia.GetCella(fQ2.X, fQ2.Y).IsVuota) or
+//          (not Griglia.GetCella(fQ3.X, fQ3.Y).IsVuota) or
+//          (not Griglia.GetCella(fQ4.X, fQ4.Y).IsVuota) then
+//    Result := False
+//  else
+//    Result := True;
+end;
 
-  else if (nVarPar[fQ1.X, fQ1.Y] <> BYT_VUOTO) or
-          (nVarPar[fQ2.X, fQ2.Y] <> BYT_VUOTO) or
-          (nVarPar[fQ3.X, fQ3.Y] <> BYT_VUOTO) or
-          (nVarPar[fQ4.X, fQ4.Y] <> BYT_VUOTO) then
-    Result := False
-  else
-    Result := True;
+procedure TBloccoTetris.ApplicaAGriglia(Griglia: TGriglia);
+begin
+  Griglia.GetCella(fQ1.X, fQ1.Y).Colore := fColore;
+  Griglia.GetCella(fQ2.X, fQ2.Y).Colore := fColore;
+  Griglia.GetCella(fQ3.X, fQ3.Y).Colore := fColore;
+  Griglia.GetCella(fQ4.X, fQ4.Y).Colore := fColore;
+end;
 
+procedure TBloccoTetris.RimuoviDaGriglia(Griglia: TGriglia);
+begin
+  Griglia.GetCella(fQ1.X, fQ1.Y).Colore := BYT_VUOTO;
+  Griglia.GetCella(fQ2.X, fQ2.Y).Colore := BYT_VUOTO;
+  Griglia.GetCella(fQ3.X, fQ3.Y).Colore := BYT_VUOTO;
+  Griglia.GetCella(fQ4.X, fQ4.Y).Colore := BYT_VUOTO;
 end;
 
 procedure TBloccoTetris.Clear;
 begin
-// reset class property
   fColore := 0;
   fTipo := 0;
   fPR.X := 0;
@@ -131,53 +195,6 @@ begin
   fQ1.Y := 0;
   fQ4.X := 0;
   fQ4.Y := 0;
-end;
-
-{ Suono }
-
-constructor TSuono.Create;
-begin
-  fSound := TStringList.Create;
-end;
-
-destructor TSuono.Destroy;
-begin
-  FreeAndNil(fSound);
-end;
-
-procedure TSuono.Load;
-Var
-  i: Integer; // 'contatore
-begin
-  sndPlaySound(nil, 0); // Stops the sound
-//'carica gli effetti sonori
-{            '1  Effetto41.wav -> ancoraggio blocco
-            '2  Effetto42.wav -> inizio nuova terzina di rounds
-            '3  Effetto43.wav -> game over
-            '4  Effetto44.wav -> vittoria round
-            '5  Effetto14.wav -> riga
-            '6  Effetto20.wav -> quadratino/riga aggiunti
-}
-  FOR i := 41 TO 44 do
-    fSound.Add('effetto' + i.ToString + '.wav');
-  fSound.Add('effetto14.wav');
-  fSound.Add('effetto20.wav');
-end;
-
-procedure TSuono.PlayFile(sFile: String);
-begin
-  StopPlay;
-//  sndPlaySound(PChar(sFile), SND_NODEFAULT Or SND_ASYNC Or SND_LOOP);
-end;
-
-procedure TSuono.Play(nSound: Integer);
-begin
-//  sndPlaySound(PChar(fSound[nSound]), SND_NODEFAULT Or SND_ASYNC Or SND_LOOP);
-end;
-
-procedure TSuono.StopPlay;
-begin
-  sndPlaySound(nil, 0); // Stops the sound
 end;
 
 procedure TBloccoTetris.Clone;
@@ -213,24 +230,6 @@ begin
   fPR.Y := shrPR_Y;
 end;
 
-
-procedure TBloccoTetris.SetBuffer;
-begin
-  fBufferColore := fColore;
-  fBufferTipo   := fTipo;
-  fBufferQ1.X   := fQ1.X;
-  fBufferQ1.Y   := fQ1.Y;
-  fBufferQ2.X   := fQ2.X;
-  fBufferQ2.Y   := fQ2.Y;
-  fBufferQ3.X   := fQ3.X;
-  fBufferQ3.Y   := fQ3.Y;
-  fBufferQ4.X   := fQ4.X;
-  fBufferQ4.Y   := fQ4.Y;
-  fBufferPR.X   := fPR.X;
-  fBufferPR.Y   := fPR.Y;
-
-end;
-
 procedure TBloccoTetris.SetQ1(const Value: TPoint);
 begin
   fQ1 := Value
@@ -260,13 +259,12 @@ begin
       fQ4.Y := fQ4.Y + 1;
       fPR.Y := fPR.Y + 1;
     end;
-    BYT_RSX, BYT_RDX: // 'rotazione sinistra, destra
+    BYT_RSX, BYT_RDX:
     begin
       IF Tipo <> BYT_BLOCCO_O THEN
         turn(nDirection);
     end;
   END;
-
 end;
 
 procedure TBloccoTetris.Reset;
@@ -279,7 +277,6 @@ begin
   fQ4   := fCloneQ4;
   fPR   := fClonePR;
 end;
-
 
 procedure TBloccoTetris.Turn(nDirection: Integer);
 Var
@@ -311,7 +308,43 @@ begin
   Y := (0 - nDir) * (Q4.X - PR.X) + PR.Y;
   fQ4.X := X;
   fQ4.Y := Y;
+end;
 
+{ TSuono }
+
+constructor TSuono.Create;
+begin
+  fSound := TStringList.Create;
+end;
+
+destructor TSuono.Destroy;
+begin
+  FreeAndNil(fSound);
+end;
+
+procedure TSuono.Load;
+Var
+  i: Integer;
+begin
+  sndPlaySound(nil, 0);
+  FOR i := 41 TO 44 do
+    fSound.Add('effetto' + i.ToString + '.wav');
+  fSound.Add('effetto14.wav');
+  fSound.Add('effetto20.wav');
+end;
+
+procedure TSuono.PlayFile(sFile: String);
+begin
+  StopPlay;
+end;
+
+procedure TSuono.Play(nSound: Integer);
+begin
+end;
+
+procedure TSuono.StopPlay;
+begin
+  sndPlaySound(nil, 0);
 end;
 
 end.
